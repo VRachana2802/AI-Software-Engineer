@@ -1,0 +1,42 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.Python
+.venv/
+venv/
+*.db
+*.sqlite3
+
+# --- Env / secrets ---
+.env
+.env.local
+*.pem
+
+# --- Data / clones ---
+backend/data/
+data/repos/
+
+# --- Testing / coverage ---
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# --- Node / frontend (for future phases) ---
+node_modules/
+dist/
+build/
+.next/
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- Docker ---
+*.log
