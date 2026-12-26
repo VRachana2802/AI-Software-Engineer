@@ -63,3 +63,18 @@ class CodebaseIndexerState(TypedDict, total=False):
 
     # --- error propagation ---
     error: str | None
+
+
+class AssistantState(TypedDict, total=False):
+    """State for the assistant graph."""
+
+    # --- inputs ---
+    repository_id: str
+    message: str
+    task: str | None
+    diff: str | None
+    history: list  # [{"role": ..., "content": ...}], oldest first
+
+    # --- populated by the nodes ---
+    context: list
+    answer: str
