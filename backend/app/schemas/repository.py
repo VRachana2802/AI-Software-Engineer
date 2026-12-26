@@ -81,3 +81,41 @@ class PaginatedRepositories(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class IndexStatusResponse(BaseModel):
+    index_status: str
+    indexed_at: datetime | None
+    chunk_count: int | None
+    embedding_model: str | None
+    index_error: str | None
+
+    model_config = {"from_attributes": True}
+
+
+class SearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    top_k: int = Field(default=5, ge=1, le=50)
+
+    @field_validator("query")
+    @classmethod
+    def query_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("query must not be blank")
+        return v.strip()
+
+
+class SearchResult(BaseModel):
+    path: str
+    language: str
+    start_line: int
+    end_line: int
+    kind: str
+    symbol: str | None
+    content: str
+    score: float
+
+
+class SearchResponse(BaseModel):
+    embedding_model: str
+    results: list[SearchResult]

@@ -4,16 +4,21 @@ import json
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.deps import CurrentUser, DbSession
+from app.rag.store import IndexNotFoundError
 from app.repositories.repository_repository import AnalysisJobRepository, RepositoryRepository
 from app.schemas.repository import (
     AnalysisJobResponse,
     ArchitectureSummary,
+    IndexStatusResponse,
     PaginatedRepositories,
     RepositoryCreateRequest,
     RepositoryDetailResponse,
     RepositoryResponse,
+    SearchRequest,
+    SearchResponse,
 )
 from app.services.analysis_service import AnalysisService
+from app.services.indexing_service import IndexingService
 
 router = APIRouter(prefix="/repositories", tags=["repositories"])
 
@@ -97,3 +102,32 @@ async def list_analysis_jobs(repository_id: str, current_user: CurrentUser, db: 
     job_repo = AnalysisJobRepository(db)
     jobs = await job_repo.list_for_repository(repository_id)
     return [AnalysisJobResponse.model_validate(j) for j in jobs]
+
+
+@router.post("/{repository_id}/index", response_model=IndexStatusResponse, status_code=status.HTTP_202_ACCEPTED)
+async def index_repository(repository_id: str, current_user: CurrentUser, db: DbSession) -> IndexStatusResponse:
+    """Run the Codebase Indexer agent (inline for now, like /analyze)."""
+    repo, repo_repository = await _get_owned_repository(repository_id, current_user, db)
+    repo = await IndexingService(repo_repository).index(repo)
+    return IndexStatusResponse.model_validate(repo)
+
+
+@router.get("/{repository_id}/index", response_model=IndexStatusResponse)
+async def get_index_status(repository_id: str, current_user: CurrentUser, db: DbSession) -> IndexStatusResponse:
+    repo, _ = await _get_owned_repository(repository_id, current_user, db)
+    return IndexStatusResponse.model_validate(repo)
+
+
+@router.post("/{repository_id}/search", response_model=SearchResponse)
+async def search_repository(
+    repository_id: str, payload: SearchRequest, current_user: CurrentUser, db: DbSession
+) -> SearchResponse:
+    repo, repo_repository = await _get_owned_repository(repository_id, current_user, db)
+    if repo.indexed_at is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Repository has not been indexed yet")
+
+    try:
+        model, results = await IndexingService(repo_repository).search(repo, payload.query, payload.top_k)
+    except IndexNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return SearchResponse(embedding_model=model, results=results)

@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     REPO_CLONE_DIR: str = "./data/repos"
     MAX_REPO_SIZE_MB: int = 500
 
+    # --- Search index (RAG) ---
+    EMBEDDING_MODEL: str = "text-embedding-3-small"  # used when OPENAI_API_KEY is set
+    INDEX_DIR: str = "./data/indexes"
+    MAX_INDEX_FILE_KB: int = 512  # larger files are skipped
+    MAX_INDEX_CHUNKS: int = 20000
+
     # --- Logging ---
     LOG_LEVEL: str = "INFO"
 

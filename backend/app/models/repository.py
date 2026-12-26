@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -36,6 +36,15 @@ class Repository(Base):
     languages: Mapped[str] = mapped_column(Text, nullable=True)  # JSON: {"Python": 42.1, ...}
     dependency_graph: Mapped[str] = mapped_column(Text, nullable=True)  # JSON adjacency structure
     error_message: Mapped[str] = mapped_column(Text, nullable=True)
+
+    # Search index built by the Codebase Indexer agent.
+    index_status: Mapped[str] = mapped_column(
+        String(32), default="not_indexed", server_default="not_indexed"
+    )  # not_indexed | indexing | ready | failed
+    indexed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    chunk_count: Mapped[int] = mapped_column(Integer, nullable=True)
+    embedding_model: Mapped[str] = mapped_column(String(128), nullable=True)
+    index_error: Mapped[str] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(

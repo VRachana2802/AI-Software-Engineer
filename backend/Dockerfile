@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /app/data/repos
+RUN mkdir -p /app/data/repos /app/data/indexes
 
 EXPOSE 8000
 
