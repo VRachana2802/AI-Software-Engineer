@@ -1,4 +1,6 @@
+import os
 import shutil
+import stat
 from pathlib import Path
 
 import pytest
@@ -117,3 +119,27 @@ async def test_cleanup_clone_removes_directory(sample_git_repo: str, tmp_path: P
     await cleanup_clone(clone_state)
 
     assert not Path(clone_state["local_path"]).exists()
+
+
+async def test_cleanup_removes_read_only_files(tmp_path, monkeypatch):
+    """Mimics Windows, where a read-only file cannot be deleted."""
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    locked = clone / "object"
+    locked.write_text("x")
+    locked.chmod(0o444)
+    real_unlink = os.unlink
+
+    def windows_like_unlink(path, *, dir_fd=None):
+        if not os.stat(path, dir_fd=dir_fd).st_mode & stat.S_IWUSR:
+            raise PermissionError(path)
+        real_unlink(path, dir_fd=dir_fd)
+
+    real_chmod = os.chmod
+    # The handler may receive a bare file name, so chmod the known full path.
+    monkeypatch.setattr(os, "unlink", windows_like_unlink)
+    monkeypatch.setattr(os, "chmod", lambda path, mode: real_chmod(locked, 0o644))
+
+    await cleanup_clone({"local_path": str(clone)})
+
+    assert not clone.exists()

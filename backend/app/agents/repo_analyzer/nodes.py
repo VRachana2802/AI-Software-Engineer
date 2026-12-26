@@ -8,6 +8,8 @@ import ast
 import os
 import re
 import shutil
+import stat
+import sys
 import uuid
 from pathlib import Path
 
@@ -95,6 +97,8 @@ async def clone_repository(state: RepoAnalyzerState) -> dict:
             clone_kwargs["branch"] = branch
         repo = git.Repo.clone_from(repo_url, dest, **clone_kwargs)
         resolved_branch = branch or repo.active_branch.name
+        # Release GitPython's handles; Windows cannot delete files that are open.
+        repo.close()
     except Exception as exc:  # noqa: BLE001 - surface any clone failure to the graph
         logger.exception("Failed to clone repository %s", repo_url)
         return {"error": f"Failed to clone repository: {exc}"}
@@ -295,6 +299,21 @@ async def _summarize_with_llm(state: RepoAnalyzerState) -> str:
     return response.content
 
 
+def _make_writable_and_retry(func, path, _exc) -> None:
+    """Git marks object files read-only, which makes deleting them fail on Windows."""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except OSError:
+        logger.warning("Could not delete %s", path)
+
+
+def _remove_tree(path: str) -> None:
+    # `onerror` was renamed to `onexc` in Python 3.12.
+    handler_arg = "onexc" if sys.version_info >= (3, 12) else "onerror"
+    shutil.rmtree(path, **{handler_arg: _make_writable_and_retry})
+
+
 async def cleanup_clone(state: RepoAnalyzerState) -> dict:
     """Remove the cloned working directory now that analysis is complete.
 
@@ -303,5 +322,5 @@ async def cleanup_clone(state: RepoAnalyzerState) -> dict:
     """
     local_path = state.get("local_path")
     if local_path and Path(local_path).exists():
-        shutil.rmtree(local_path, ignore_errors=True)
+        _remove_tree(local_path)
     return {}

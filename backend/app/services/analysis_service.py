@@ -1,5 +1,6 @@
 """Service layer connecting the Repository Analyzer LangGraph agent to persistence."""
 import json
+from datetime import datetime, timezone
 
 from app.agents.repo_analyzer.graph import run_repo_analyzer
 from app.core.config import settings
@@ -54,6 +55,7 @@ class AnalysisService:
         except Exception as exc:  # noqa: BLE001
             logger.exception("Repository analyzer graph raised unexpectedly")
             job.status = "failed"
+            job.completed_at = datetime.now(timezone.utc)
             job.error_message = str(exc)
             repository.status = "failed"
             repository.error_message = str(exc)
@@ -62,6 +64,7 @@ class AnalysisService:
 
         if final_state.get("error"):
             job.status = "failed"
+            job.completed_at = datetime.now(timezone.utc)
             job.error_message = final_state["error"]
             repository.status = "failed"
             repository.error_message = final_state["error"]
@@ -86,6 +89,7 @@ class AnalysisService:
         repository.error_message = None
 
         job.status = "completed"
+        job.completed_at = datetime.now(timezone.utc)
         job.current_step = "done"
         job.result_json = json.dumps(architecture_summary)
 

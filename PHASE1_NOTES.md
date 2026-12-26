@@ -2,7 +2,7 @@
 
 An AI-powered software engineering assistant that analyzes repositories, answers questions about codebases, and (in later phases) plans and executes coding tasks through a team of coordinated LangGraph agents.
 
-> **Status: Phase 1 of an incremental build.** This phase delivers a real, fully working backend core: FastAPI + PostgreSQL + JWT auth + one complete LangGraph agent (the **Repository Analyzer**), wired end-to-end and covered by 35 passing tests. Later phases will add the remaining 7 agents, the RAG/FAISS pipeline, the React frontend, Celery workers, and Kubernetes deployment — see [Roadmap](#roadmap).
+> **Status: Phases 1 and 2 of an incremental build.** This phase delivers a real, fully working backend core: FastAPI + PostgreSQL + JWT auth + one complete LangGraph agent (the **Repository Analyzer**), wired end-to-end and covered by tests. Phase 2 adds a second agent, the **Codebase Indexer**, with FAISS-backed code search. Later phases will add the remaining agents, the React frontend, Celery workers, and Kubernetes deployment — see [Roadmap](#roadmap).
 
 ## What actually works right now
 
@@ -14,8 +14,10 @@ An AI-powered software engineering assistant that analyzes repositories, answers
   3. `build_dependency_graph` — parses Python imports via the `ast` module (no code execution) and JS/TS imports via regex, tags each as internal vs external, detects known frameworks (FastAPI, Django, React, LangChain, etc.)
   4. `summarize_architecture` — produces a human-readable overview; uses GPT-4.1 if `OPENAI_API_KEY` is set, otherwise falls back to a deterministic heuristic summary so the pipeline works with zero external dependencies
   5. `cleanup_clone` — removes the working directory
+- **Codebase Indexer agent** (LangGraph): clone, chunk (Tree-sitter for Python/JS/TS, line windows for other languages), embed, store in FAISS, clean up.
+- **Code search**: returns the matching chunks with file path, line range, symbol and score.
 - **Persistence**: SQLAlchemy async models (`User`, `Repository`, `AnalysisJob`), a hand-verified Alembic migration, Repository pattern data access layer, service layer separating business logic from HTTP concerns.
-- **Tests**: 35 tests covering security utilities, auth endpoints, individual agent nodes (against a real local git repo fixture, not mocks), the full compiled graph, and the full HTTP stack including a live clone-and-analyze run against a real GitHub repository.
+- **Tests**: 49 tests covering chunking, indexing, search, security utilities, auth endpoints, individual agent nodes (against a real local git repo fixture, not mocks), the full compiled graph, and the full HTTP stack including a live clone-and-analyze run against a real GitHub repository.
 
 Everything above has been actually executed in this environment — not just written: the test suite passes, migrations were run against a real SQLite database, and the live server was smoke-tested against `octocat/Hello-World` on GitHub.
 
@@ -47,7 +49,7 @@ backend/
     services/                     # Business logic (AuthService, AnalysisService)
     main.py                       # App factory
   alembic/                        # Migrations (hand-verified against sqlite)
-  tests/                          # 35 tests, see below
+  tests/                          # 49 tests, see below
   Dockerfile
   requirements.txt
 docker-compose.yml                # backend + Postgres
@@ -93,7 +95,7 @@ pip install -r requirements.txt
 SECRET_KEY=test-secret DATABASE_URL=sqlite+aiosqlite:///:memory: python -m pytest -v
 ```
 
-All 35 tests run against isolated in-memory SQLite databases (one per test) and real local git repositories created on the fly — no mocking of GitPython or the LangGraph nodes.
+All 49 tests run against isolated in-memory SQLite databases (one per test) and real local git repositories created on the fly — no mocking of GitPython or the LangGraph nodes.
 
 ## API overview
 
@@ -108,6 +110,17 @@ All 35 tests run against isolated in-memory SQLite databases (one per test) and 
 | `GET /api/repositories/{id}` | Repository detail + architecture summary |
 | `POST /api/repositories/{id}/analyze` | Run the Repository Analyzer agent |
 | `GET /api/repositories/{id}/jobs` | Analysis job history |
+| `POST /api/repositories/{id}/index` | Build or rebuild the search index |
+| `GET /api/repositories/{id}/index` | Index status |
+| `POST /api/repositories/{id}/search` | Search code: `{"query": "...", "top_k": 5}` |
+
+## Code search
+
+With `OPENAI_API_KEY` set, chunks are embedded with `EMBEDDING_MODEL` (default `text-embedding-3-small`), which gives semantic search. Indexing then sends repository code to OpenAI.
+
+Without a key, a local hashing embedder is used. It matches shared words and identifier parts only, not meaning. After adding or removing a key, index each repository again.
+
+Symlinks, lockfiles and files over `MAX_INDEX_FILE_KB` are not indexed. Run `python -m alembic upgrade head` after updating to add the new columns.
 
 ## Design notes
 
@@ -120,7 +133,7 @@ All 35 tests run against isolated in-memory SQLite databases (one per test) and 
 This repository will grow in phases rather than all at once — each phase ships fully working, tested code before the next begins:
 
 - [x] **Phase 1**: Backend core, auth, Repository Analyzer agent (this phase)
-- [ ] **Phase 2**: RAG pipeline — Tree-sitter chunking, embeddings, FAISS indexing, semantic search (Codebase Indexer agent)
+- [x] **Phase 2**: RAG pipeline — Tree-sitter chunking, embeddings, FAISS indexing, semantic search (Codebase Indexer agent)
 - [ ] **Phase 3**: Remaining LangGraph agents — Planner, Coding, PR Reviewer, Test Generator, Documentation, Memory — wired into one graph with routing
 - [ ] **Phase 4**: React frontend (dashboard, chat, repository explorer, architecture viewer)
 - [ ] **Phase 5**: Celery + Redis for background job processing; move analysis off the request path

@@ -39,3 +39,27 @@ class RepoAnalyzerState(TypedDict, total=False):
 
     # --- error propagation ---
     error: str | None
+
+
+class CodebaseIndexerState(TypedDict, total=False):
+    """State for the Codebase Indexer graph."""
+
+    # --- inputs ---
+    repository_id: str
+    repo_url: str
+    branch: str | None
+    clone_dir: str
+
+    # --- populated by clone_repository node ---
+    local_path: str
+    resolved_branch: str
+
+    # --- populated by chunk_code node ---
+    chunks: list
+
+    # --- populated by embed_and_store node ---
+    chunk_count: int
+    embedding_model: str
+
+    # --- error propagation ---
+    error: str | None
