@@ -92,7 +92,7 @@ This allows the system to:
 |---|---|---|
 | 🔍 Repository Analysis | Clone & parse a GitHub repo to build a structural + semantic map | 🚧 In Progress |
 | 🧠 Architecture Understanding | Detect modules, layers, entry points, and dependency graphs | 🚧 Planned |
-| 💬 Codebase Q&A (RAG Chat) | Ask natural language questions about any part of the repo | 🚧 In Progress (code search done) |
+| 💬 Codebase Q&A (RAG Chat) | Ask natural language questions about any part of the repo | 🚧 In Progress (backend done, no UI yet) |
 | ✨ Feature Generation | Turn a requirement into a working code patch / PR | 🚧 Planned |
 | 🔎 Automated PR Review | Line-level review comments, risk flags, style checks | 🚧 Planned |
 | 🐛 Bug Detection & Fixes | Static + LLM-based bug detection with suggested patches | 🚧 Planned |
